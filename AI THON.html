@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Student Wellness — Hackathon Web App</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg: #f3f4f6;
+            --card: #ffffff;
+            --muted: #6b7280;
+            --accent: #4f46e5
+        }
+
+        body {
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+            margin: 0;
+
+            /* Gradient + background image */
+            background: linear-gradient(180deg, rgba(238, 242, 255, 0.9) 0%, rgba(243, 244, 246, 0.9) 100%),
+                url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=80');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+
+            color: #111;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 28px auto;
+            padding: 20px
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+            backdrop-filter: blur(6px);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 18px
+        }
+
+        @media(min-width:960px) {
+            .grid {
+                grid-template-columns: 360px 1fr
+            }
+        }
+
+        .mood-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px
+        }
+
+        .mood-btn {
+            flex: 1;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            cursor: pointer;
+            background: #f8fafc
+        }
+
+        .mood-btn.active {
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+            background: linear-gradient(180deg, #fff, #f3f4ff)
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            margin-bottom: 6px;
+            color: var(--muted)
+        }
+
+        input[type=number],
+        textarea,
+        input[type=range] {
+            width: 100%;
+            padding: 8px;
+            border-radius: 8px;
+            border: 1px solid #e6e9ef
+        }
+
+        button {
+            cursor: pointer
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 0
+        }
+
+        .btn-ghost {
+            background: transparent;
+            border: 1px solid #e6e9ef;
+            padding: 8px 12px;
+            border-radius: 8px
+        }
+
+        .muted {
+            color: var(--muted);
+            font-size: 13px
+        }
+
+        .rec-item {
+            padding: 10px;
+            border-radius: 8px;
+            background: #fbfbff;
+            border: 1px solid #f0effe
+        }
+
+        .recent-list {
+            max-height: 220px;
+            overflow: auto
+        }
+
+        footer {
+            font-size: 12px;
+            color: var(--muted);
+            text-align: center;
+            margin-top: 18px
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <div>
+                <h1 style="margin:0;font-size:20px">Student Wellness — Hackathon Web App</h1>
+                <div class="muted">Daily check-ins · Personalized suggestions · Trends</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+                <button id="exportBtn" class="btn-primary">Export CSV</button>
+                <button id="clearBtn" class="btn-ghost">Clear Data</button>
+            </div>
+        </header>
+
+        <main class="grid">
+            <!-- Left: Check-in -->
+            <section class="card">
+                <form id="checkinForm">
+                    <h2 style="margin:0 0 8px 0">Daily Check-in</h2>
+
+                    <div>
+                        <label>How are you feeling right now?</label>
+                        <div class="mood-row">
+                            <button type="button" class="mood-btn" data-mood="Positive">😊 Positive</button>
+                            <button type="button" class="mood-btn active" data-mood="Neutral">😐 Neutral</button>
+                            <button type="button" class="mood-btn" data-mood="Negative">☹️ Negative</button>
+                        </div>
+                    </div>
+
+                    <div style="margin-top:12px">
+                        <label>Sleep last night (hours)</label>
+                        <input id="sleepInput" type="number" min="0" max="24" step="0.5" value="7" />
+                    </div>
+
+                    <div style="margin-top:12px">
+                        <label>Stress level (0 calm — 10 overwhelmed)</label>
+                        <input id="stressInput" type="range" min="0" max="10" value="4" />
+                        <div class="muted" id="stressLabel">Level: 4</div>
+                    </div>
+
+                    <div style="margin-top:12px">
+                        <label>Quick notes / what's on your mind</label>
+                        <textarea id="notesInput" rows="4" placeholder="I felt anxious before my exam..."></textarea>
+                        <div class="muted" id="sentimentLabel">Sentiment: Neutral · Score: 0</div>
+                    </div>
+
+                    <div style="margin-top:12px;display:flex;gap:8px">
+                        <button class="btn-primary" type="submit">Save Check-in</button>
+                        <button type="button" id="resetNotes" class="btn-ghost">Reset Notes</button>
+                    </div>
+                </form>
+
+                <div style="margin-top:14px">
+                    <h3 style="margin-bottom:8px">Recommendations</h3>
+                    <div id="recsContainer" style="display:grid;gap:8px"></div>
+                </div>
+            </section>
+
+            <!-- Right: Trends -->
+            <section>
+                <div class="card" style="margin-bottom:12px">
+                    <h3 style="margin:0 0 8px 0">Mood Trend (last 30 entries)</h3>
+                    <canvas id="trendChart" height="160"></canvas>
+                </div>
+
+                <div class="card">
+                    <h3 style="margin:0 0 8px 0">Quick Insights</h3>
+                    <div style="display:flex;gap:8px">
+                        <div style="flex:1;padding:10px;border-radius:8px;background:#fff; text-align:center">
+                            <div class="muted">Avg mood</div>
+                            <div id="avgMood" style="font-weight:600;font-size:18px">0.00</div>
+                        </div>
+                        <div style="width:140px;padding:10px;border-radius:8px;background:#fff;text-align:center">
+                            <div class="muted">Avg sleep</div>
+                            <div id="avgSleep" style="font-weight:600">0.0 h</div>
+                        </div>
+                        <div style="width:140px;padding:10px;border-radius:8px;background:#fff;text-align:center">
+                            <div class="muted">Avg stress</div>
+                            <div id="avgStress" style="font-weight:600">0.0</div>
+                        </div>
+                    </div>
+
+                    <h4 style="margin-top:12px">Recent Entries</h4>
+                    <div class="recent-list" id="recentList"></div>
+                </div>
+            </section>
+        </main>
+
+        <footer>
+            <div>Prototype only — not a medical device. For urgent help contact local emergency services or campus
+                counseling.</div>
+        </footer>
+    </div>
+
+    <script>
+        // --- Sentiment Analyzer ---
+        const LEXICON = {
+            positive: ["good", "great", "happy", "joy", "excited", "love", "relaxed", "calm", "energetic", "productive", "relief", "thanks", "thankful"],
+            negative: ["sad", "depressed", "anxious", "stressed", "angry", "tired", "lonely", "overwhelmed", "panic", "nervous", "worried", "bad", "upset"]
+        };
+
+        function analyzeSentiment(text) {
+            const tokens = (text || "").toLowerCase().match(/\w+/g) || [];
+            let score = 0;
+            tokens.forEach(t => {
+                if (LEXICON.positive.includes(t)) score++;
+                else if (LEXICON.negative.includes(t)) score--;
+            });
+            const norm = tokens.length ? score / tokens.length : 0;
+            const label = norm > 0.2 ? 'Positive' : norm < -0.2 ? 'Negative' : 'Neutral';
+            return { score: Number(norm.toFixed(2)), label };
+        }
+
+        // Recommendations
+        function generateRecommendations({ moodScore, sleepHours, stressLevel, notes }) {
+            const recs = [];
+            if (moodScore < -0.3 || stressLevel >= 8) {
+                recs.push({ id: 'breath', title: 'Box Breathing (4-4-4)', detail: 'Inhale 4s, hold 4s, exhale 4s, hold 4s.' });
+            }
+            if (sleepHours < 6) {
+                recs.push({ id: 'sleep', title: 'Improve Sleep Hygiene', detail: 'Avoid screens 30 min before bed.' });
+            }
+            if (moodScore > 0.3 && stressLevel < 5) {
+                recs.push({ id: 'grat', title: 'Gratitude Practice', detail: 'Write 3 small things you appreciated today.' });
+            }
+            return recs;
+        }
+
+        // Storage
+        const STORAGE_KEY = 'wellness_entries_v1';
+        function loadEntries() { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+        function saveEntries(entries) { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const moodButtons = document.querySelectorAll('.mood-btn');
+            const sleepInput = document.getElementById('sleepInput');
+            const stressInput = document.getElementById('stressInput');
+            const stressLabel = document.getElementById('stressLabel');
+            const notesInput = document.getElementById('notesInput');
+            const sentimentLabel = document.getElementById('sentimentLabel');
+            const recsContainer = document.getElementById('recsContainer');
+            const recentList = document.getElementById('recentList');
+            const avgMoodEl = document.getElementById('avgMood');
+            const avgSleepEl = document.getElementById('avgSleep');
+            const avgStressEl = document.getElementById('avgStress');
+            const exportBtn = document.getElementById('exportBtn');
+            const clearBtn = document.getElementById('clearBtn');
+            const resetNotes = document.getElementById('resetNotes');
+
+            let entries = loadEntries();
+            let selectedMood = 'Neutral';
+
+            moodButtons.forEach(btn => btn.addEventListener('click', () => {
+                moodButtons.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                selectedMood = btn.dataset.mood;
+            }));
+
+            stressInput.addEventListener('input', () => {
+                stressLabel.textContent = 'Level: ' + stressInput.value;
+            });
+
+            notesInput.addEventListener('input', () => {
+                const a = analyzeSentiment(notesInput.value);
+                sentimentLabel.textContent = `Sentiment: ${a.label} · Score: ${a.score}`;
+            });
+
+            const ctx = document.getElementById('trendChart').getContext('2d');
+            let trendChart = new Chart(ctx, {
+                type: 'line',
+                data: { labels: [], datasets: [{ label: 'Mood Score', data: [], borderColor: '#4f46e5', tension: 0.25 }] },
+                options: { scales: { y: { min: -1, max: 1 } }, plugins: { legend: { display: false } } }
+            });
+
+            function refreshUI() {
+                // Chart
+                const last = entries.slice(-30);
+                trendChart.data.labels = last.map(e => new Date(e.date).toLocaleDateString());
+                trendChart.data.datasets[0].data = last.map(e => e.moodScore);
+                trendChart.update();
+
+                // Recent
+                recentList.innerHTML = '';
+                entries.slice(-10).reverse().forEach(e => {
+                    const div = document.createElement('div');
+                    div.className = 'rec-item';
+                    div.innerHTML = `<div>${new Date(e.date).toLocaleString()}</div>
+            <div>Mood: ${e.mood} · Score: ${e.moodScore}</div>
+            <div>Sleep: ${e.sleepHours}h · Stress: ${e.stressLevel}</div>`;
+                    recentList.appendChild(div);
+                });
+
+                // Averages
+                if (entries.length) {
+                    avgMoodEl.textContent = (entries.reduce((s, e) => s + e.moodScore, 0) / entries.length).toFixed(2);
+                    avgSleepEl.textContent = (entries.reduce((s, e) => s + Number(e.sleepHours), 0) / entries.length).toFixed(1) + ' h';
+                    avgStressEl.textContent = (entries.reduce((s, e) => s + Number(e.stressLevel), 0) / entries.length).toFixed(1);
+                }
+
+                // Recommendations
+                recsContainer.innerHTML = '';
+                if (entries.length) {
+                    generateRecommendations(entries[entries.length - 1]).forEach(r => {
+                        const d = document.createElement('div');
+                        d.className = 'rec-item';
+                        d.innerHTML = `<strong>${r.title}</strong><div class="muted">${r.detail}</div>`;
+                        recsContainer.appendChild(d);
+                    });
+                }
+            }
+
+            document.getElementById('checkinForm').addEventListener('submit', e => {
+                e.preventDefault();
+                const notes = notesInput.value;
+                const sentiment = analyzeSentiment(notes);
+                const moodScore = selectedMood === 'Positive' ? 0.6 : selectedMood === 'Negative' ? -0.6 : 0;
+                const combined = Number((moodScore * 0.5 + sentiment.score * 0.5 - (stressInput.value - 5) / 20).toFixed(2));
+
+                const entry = {
+                    date: new Date().toISOString(),
+                    mood: selectedMood,
+                    moodScore: combined,
+                    sleepHours: Number(sleepInput.value),
+                    stressLevel: Number(stressInput.value),
+                    notes
+                };
+                entries.push(entry);
+                saveEntries(entries);
+                refreshUI();
+                e.target.reset();
+                setTimeout(() => setActiveMood('Neutral'), 10);
+            });
+
+            function setActiveMood(mood) {
+                selectedMood = mood;
+                moodButtons.forEach(b => b.classList.toggle('active', b.dataset.mood === mood));
+            }
+
+            resetNotes.addEventListener('click', () => { notesInput.value = ''; sentimentLabel.textContent = 'Sentiment: Neutral · Score: 0'; });
+
+            clearBtn.addEventListener('click', () => { if (confirm('Clear all data?')) { entries = []; saveEntries(entries); refreshUI(); } });
+
+            exportBtn.addEventListener('click', () => {
+                if (!entries.length) return alert('No entries');
+                const csv = entries.map(e => `${e.date},${e.mood},${e.moodScore},${e.sleepHours},${e.stressLevel},"${e.notes.replace(/"/g, '""')}"`).join('\n');
+                const blob = new Blob([`date,mood,score,sleep,stress,notes\n${csv}`], { type: 'text/csv' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a'); a.href = url; a.download = 'wellness.csv'; a.click();
+                URL.revokeObjectURL(url);
+            });
+
+            refreshUI();
+        });
+    </script>
+</body>
+
+</html>
